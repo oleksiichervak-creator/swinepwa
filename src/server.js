@@ -478,12 +478,12 @@ altersyn.get('/:id', requireAuth, async (req, res, next) => {
 });
 altersyn.patch('/:id', requireAuth, requireAdmin, async (req, res, next) => {
   try {
-    const fields=['group','ventil','amount','juice_start_date','juice_stop_date','altersyn_start_date','altersyn_stop_date'];
+    const fields=['schedule_year','group','ventil','amount','juice_start_date','juice_stop_date','altersyn_start_date','altersyn_stop_date'];
     if(!fields.some(field=>Object.hasOwn(req.body,field)))return res.status(400).json({error:'No fields to update'});
     const current=await pool.query('SELECT "group" AS "group",ventil,amount,juice_start_date,juice_stop_date,altersyn_start_date,altersyn_stop_date FROM altersyn WHERE id=$1',[req.params.id]);
     if(!current.rows[0])return res.status(404).json({error:'Altresyn record not found'});
-    const currentYear=Number(String(current.rows[0].altersyn_stop_date).slice(0,4));
-    const scheduleYear=req.body.schedule_year==null?(Object.hasOwn(req.body,'group')?new Date().getUTCFullYear():currentYear):validAltresynYear(req.body.schedule_year);
+    const anchor=new Date(normalizeDate(current.rows[0].altersyn_stop_date)+'T00:00:00Z');anchor.setUTCDate(anchor.getUTCDate()+7);const currentYear=anchor.getUTCFullYear();
+    const scheduleYear=req.body.schedule_year==null?currentYear:validAltresynYear(req.body.schedule_year);
     const input=validateAltresyn({...current.rows[0],...req.body},scheduleYear);
     await pool.query(`UPDATE altersyn SET "group"=$1,ventil=$2,amount=$3,juice_start_date=$4,juice_stop_date=$5,
       altersyn_start_date=$6,altersyn_stop_date=$7,updated_at=NOW() WHERE id=$8`,[...altersynValues(input),req.params.id]);
